@@ -51,6 +51,13 @@ public interface UserRepository extends JpaRepository<User, Long>,UserRepository
     @Query("select u from User u where u.id = :userId")
     Optional<User> findByIdWithLock(@Param("userId") Long userId);
 
+    /**
+     * 사용자 행을 잠그고 현재 잉크 잔액만 읽는다. 트랜잭션이 끝날 때까지 같은 사용자의 다른 잉크 변경은 대기한다.
+     * 엔티티 전체를 다시 읽지 않으므로, 같은 트랜잭션에서 먼저 바꿔 둔 다른 필드(출석 여부 등)를 덮어쓰지 않는다.
+     */
+    @Query(value = "SELECT ink FROM `User` WHERE id = :userId FOR UPDATE", nativeQuery = true)
+    Integer findInkForUpdate(@Param("userId") Long userId);
+
     /** 삭제 대상 유저 조회 (PurgeAt이 현재 시간보다 과거인 경우) */
     List<User> findByStatusAndPurgeAtBefore(UserStatus status, LocalDateTime now);
 

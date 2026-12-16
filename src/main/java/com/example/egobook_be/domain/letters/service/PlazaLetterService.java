@@ -396,6 +396,7 @@ public class PlazaLetterService {
         }
 
         // 미보유 → 잉크 차감 후 UserItem 저장
+        inkLogUtil.lockInkBalance(user); // 최신 잔액 기준으로 차감 (동시 변경 시 덮어쓰기 방지)
         user.useInk(color.getPrice());
         inkLogRepository.save(InkLog.builder()
                 .user(user)

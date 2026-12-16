@@ -12,9 +12,11 @@ import com.example.egobook_be.domain.user.entity.User;
 import com.example.egobook_be.domain.user.repository.InkLogRepository;
 import com.example.egobook_be.domain.user.repository.UserRepository;
 import com.example.egobook_be.global.exception.CustomException;
+import com.example.egobook_be.global.util.InkLogUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -31,8 +33,12 @@ public class PsychologyService {
     private final UserKnowledgeRepository userKnowledgeRepository;
     private final UserRepository userRepository;
     private final InkLogRepository inkLogRepository;
+    private final InkLogUtil inkLogUtil;
 
-    @Transactional
+    // READ_COMMITTED: 잉크 잠금(lockInkBalance)을 얻은 뒤의 "오늘 보상 받았나?" 조회가, 앞서 같은 사용자의 보상을 커밋한
+    // 트랜잭션 결과를 볼 수 있게 한다. MySQL 기본(REPEATABLE READ)은 트랜잭션의 첫 조회 시점 스냅샷을 계속 보므로,
+    // 잠금 전에 User를 읽은 이 메서드에서는 잠금을 기다린 뒤에도 이미 지급된 기록이 보이지 않아 중복 지급될 수 있다.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DailyKnowledgeResDto getDailyKnowledge(Long userId) {
         log.info("[PsychologyService] getDailyKnowledge Start - userId: {}", userId);
         User user = userRepository.findById(userId).orElseThrow();
@@ -152,7 +158,10 @@ public class PsychologyService {
         return new DailyStatusResDto(!alreadyReceived);
     }
 
-    private DailyKnowledgeResDto createResponse(User user, PsychologyKnowledge knowledge, boolean isBookmarked) { LocalDateTime startOfToday = LocalDate.now().atStartOfDay(); boolean alreadyReceived = inkLogRepository.existsByUserAndReasonAndCreatedAtAfter( user, InkLogType.FIRST_PSYCHOLOGY_VIEW, startOfToday);
+    private DailyKnowledgeResDto createResponse(User user, PsychologyKnowledge knowledge, boolean isBookmarked) {
+        // 확인 전에 사용자 잉크를 잠가 중복 지급·덮어쓰기를 막는다
+        inkLogUtil.lockInkBalance(user);
+        LocalDateTime startOfToday = LocalDate.now().atStartOfDay(); boolean alreadyReceived = inkLogRepository.existsByUserAndReasonAndCreatedAtAfter( user, InkLogType.FIRST_PSYCHOLOGY_VIEW, startOfToday);
 
         RewardInfoResDto reward = null;
         if (!alreadyReceived) {

@@ -26,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
@@ -44,7 +45,10 @@ public class DiaryService {
     private final InkLogUtil inkLogUtil;
 
     /** 감정 일기 생성 */
-    @Transactional
+    // READ_COMMITTED: 잉크 잠금(lockInkBalance)을 얻은 뒤의 "오늘 보상 받았나?" 조회가, 앞서 같은 사용자의 보상을 커밋한
+    // 트랜잭션 결과를 볼 수 있게 한다. MySQL 기본(REPEATABLE READ)은 트랜잭션의 첫 조회 시점 스냅샷을 계속 보므로,
+    // 잠금 전에 User를 읽은 이 메서드에서는 잠금을 기다린 뒤에도 이미 지급된 기록이 보이지 않아 중복 지급될 수 있다.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DiaryCreateResDto createDiary(Long userId, DiaryCreateReqDto dto) {
         log.info("[DiaryService] createDiary Start - userId: {}", userId);
         User user = diaryQueryService.getUserById(userId);
@@ -62,6 +66,10 @@ public class DiaryService {
         if (diaryRepository.countByUserAndDate(user, dto.date()) >= 48) {
             throw new CustomException(DiaryErrorCode.DIARY_DAILY_LIMIT_EXCEEDED);
         }
+
+        // "오늘 첫 보상" 확인 전에 사용자 잉크를 잠근다. 동시에 들어온 같은 사용자의 요청은 이 트랜잭션이 끝난 뒤
+        // 확인을 진행하므로, 둘 다 "아직 안 받음"으로 판단해 중복 지급하는 일이 없다.
+        inkLogUtil.lockInkBalance(user);
 
         LocalDateTime startOfToday = LocalDate.now().atStartOfDay();
         LocalDateTime endOfToday = LocalDate.now().atTime(LocalTime.MAX);

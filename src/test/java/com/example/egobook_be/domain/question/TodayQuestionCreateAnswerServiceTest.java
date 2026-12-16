@@ -11,6 +11,7 @@ import com.example.egobook_be.domain.question.repository.QuestionAnswerRepositor
 import com.example.egobook_be.domain.question.repository.TodayQuestionRepository;
 import com.example.egobook_be.domain.question.service.TodayQuestionService;
 import com.example.egobook_be.domain.user.entity.Ability;
+import com.example.egobook_be.domain.user.entity.InkLogType;
 import com.example.egobook_be.domain.user.entity.User;
 import com.example.egobook_be.domain.user.exception.UserErrorCode;
 import com.example.egobook_be.domain.user.repository.AbilityRepository;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -83,8 +85,8 @@ class TodayQuestionCreateAnswerServiceTest {
         given(todayQuestionRepository.findByQuestionDateAndDeletedAtIsNull(LocalDate.now()))
                 .willReturn(Optional.of(todayQuestion));
         given(questionAnswerRepository.existsByUserAndQuestion(user, todayQuestion)).willReturn(false);
-        given(questionAnswerRepository.existsByUserAndCreatedAtBetween(
-                eq(user), any(LocalDateTime.class), any(LocalDateTime.class)
+        given(inkLogRepository.existsByUserAndReasonAndCreatedAtBetween(
+                eq(user), eq(InkLogType.FIRST_QUESTION_ANSWER), any(LocalDateTime.class), any(LocalDateTime.class)
         )).willReturn(false);
         given(mission.updateDailyQuestionMissionStatus(true)).willReturn(false);
         given(ability.addDiligence(1)).willReturn(0);
@@ -179,8 +181,8 @@ class TodayQuestionCreateAnswerServiceTest {
         given(todayQuestionRepository.findByQuestionDateAndDeletedAtIsNull(LocalDate.now()))
                 .willReturn(Optional.of(todayQuestion));
         given(questionAnswerRepository.existsByUserAndQuestion(user, todayQuestion)).willReturn(false);
-        given(questionAnswerRepository.existsByUserAndCreatedAtBetween(
-                eq(user), any(LocalDateTime.class), any(LocalDateTime.class)
+        given(inkLogRepository.existsByUserAndReasonAndCreatedAtBetween(
+                eq(user), eq(InkLogType.FIRST_QUESTION_ANSWER), any(LocalDateTime.class), any(LocalDateTime.class)
         )).willReturn(false);
         given(mission.updateDailyQuestionMissionStatus(true)).willReturn(false);
         given(ability.addDiligence(1)).willReturn(0);
@@ -200,8 +202,8 @@ class TodayQuestionCreateAnswerServiceTest {
         given(todayQuestionRepository.findByQuestionDateAndDeletedAtIsNull(LocalDate.now()))
                 .willReturn(Optional.of(todayQuestion));
         given(questionAnswerRepository.existsByUserAndQuestion(user, todayQuestion)).willReturn(false);
-        given(questionAnswerRepository.existsByUserAndCreatedAtBetween(
-                eq(user), any(LocalDateTime.class), any(LocalDateTime.class)
+        given(inkLogRepository.existsByUserAndReasonAndCreatedAtBetween(
+                eq(user), eq(InkLogType.FIRST_QUESTION_ANSWER), any(LocalDateTime.class), any(LocalDateTime.class)
         )).willReturn(false);
         given(mission.updateDailyQuestionMissionStatus(true)).willReturn(true);
         given(mission.isWeeklyMissionCompleted()).willReturn(false);
@@ -234,5 +236,51 @@ class TodayQuestionCreateAnswerServiceTest {
                 .isEqualTo(RestrictionErrorCode.QUESTION_ANSWER_RESTRICTED);
 
         verify(questionAnswerRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("createAnswer_답변삭제후재작성_보상중복지급안함 (운영 데이터에서 발견된 2건 재현)")
+    void createAnswer_rewriteAfterDelete_noDuplicateReward() {
+        // given: 오늘 답변을 쓰고 보상을 받은 뒤 답변을 삭제한 상태
+        //  - 답변 테이블에는 오늘 답변이 없음 (하드 삭제)
+        //  - 원장(ink_log)에는 오늘 FIRST_QUESTION_ANSWER 지급 기록이 남아 있음
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(missionRepository.findByUser(user)).willReturn(Optional.of(mission));
+        given(abilityRepository.findByUser(user)).willReturn(Optional.of(ability));
+        given(todayQuestionRepository.findByQuestionDateAndDeletedAtIsNull(LocalDate.now()))
+                .willReturn(Optional.of(todayQuestion));
+        given(questionAnswerRepository.existsByUserAndQuestion(user, todayQuestion)).willReturn(false);
+        given(inkLogRepository.existsByUserAndReasonAndCreatedAtBetween(
+                eq(user), eq(InkLogType.FIRST_QUESTION_ANSWER), any(LocalDateTime.class), any(LocalDateTime.class)
+        )).willReturn(true);
+
+        // when: 같은 날 다시 답변
+        todayQuestionService.createAnswer(1L, reqDto);
+
+        // then: 답변은 저장되지만 보상은 다시 지급되지 않는다
+        verify(questionAnswerRepository).save(any(QuestionAnswer.class));
+        verify(inkLogUtil, never()).addInkLogToList(any(), any(), anyInt(), eq(InkLogType.FIRST_QUESTION_ANSWER));
+        verify(ability, never()).addDiligence(anyInt());
+    }
+
+    @Test
+    @DisplayName("createAnswer_보상확인전에_잉크잠금 (확인과 지급 사이에 다른 요청이 끼어들지 못함)")
+    void createAnswer_locksBeforeRewardCheck() {
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(missionRepository.findByUser(user)).willReturn(Optional.of(mission));
+        given(abilityRepository.findByUser(user)).willReturn(Optional.of(ability));
+        given(todayQuestionRepository.findByQuestionDateAndDeletedAtIsNull(LocalDate.now()))
+                .willReturn(Optional.of(todayQuestion));
+        given(questionAnswerRepository.existsByUserAndQuestion(user, todayQuestion)).willReturn(false);
+        given(inkLogRepository.existsByUserAndReasonAndCreatedAtBetween(
+                eq(user), eq(InkLogType.FIRST_QUESTION_ANSWER), any(LocalDateTime.class), any(LocalDateTime.class)
+        )).willReturn(true);
+
+        todayQuestionService.createAnswer(1L, reqDto);
+
+        InOrder order = inOrder(inkLogUtil, inkLogRepository);
+        order.verify(inkLogUtil).lockInkBalance(user);
+        order.verify(inkLogRepository).existsByUserAndReasonAndCreatedAtBetween(
+                eq(user), eq(InkLogType.FIRST_QUESTION_ANSWER), any(LocalDateTime.class), any(LocalDateTime.class));
     }
 }

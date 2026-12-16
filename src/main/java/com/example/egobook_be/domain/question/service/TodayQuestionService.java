@@ -34,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -116,7 +117,10 @@ public class TodayQuestionService {
     }
 
     /** 답변 작성 **/
-    @Transactional
+    // READ_COMMITTED: 잉크 잠금(lockInkBalance)을 얻은 뒤의 "오늘 보상 받았나?" 조회가, 앞서 같은 사용자의 보상을 커밋한
+    // 트랜잭션 결과를 볼 수 있게 한다. MySQL 기본(REPEATABLE READ)은 트랜잭션의 첫 조회 시점 스냅샷을 계속 보므로,
+    // 잠금 전에 User를 읽은 이 메서드에서는 잠금을 기다린 뒤에도 이미 지급된 기록이 보이지 않아 중복 지급될 수 있다.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void createAnswer(Long userId, AnswerCreateReqDto reqDto) {
         log.info("[TodayQuestionService] createAnswer Start - userId: {}", userId);
         // 1. User, Mission, Ability 객체 가져오기
@@ -130,6 +134,9 @@ public class TodayQuestionService {
                         new CustomException(QuestionErrorCode.TODAY_QUESTION_NOT_FOUND)
                 );
 
+        // 확인 전에 사용자 잉크를 잠가, 같은 사용자의 동시 요청이 확인과 지급 사이에 끼어들지 못하게 한다.
+        inkLogUtil.lockInkBalance(user);
+
         if (questionAnswerRepository.existsByUserAndQuestion(user, todayQuestion)) {
             throw new CustomException(QuestionErrorCode.ALREADY_ANSWERED_TODAY);
         }
@@ -141,7 +148,10 @@ public class TodayQuestionService {
         LocalDate today = LocalDate.now(zoneId);
         LocalDateTime startOfDay = today.atStartOfDay(zoneId).toLocalDateTime();
         LocalDateTime endOfDay = today.plusDays(1).atStartOfDay(zoneId).toLocalDateTime();
-        boolean isFirstAnswerToday = !questionAnswerRepository.existsByUserAndCreatedAtBetween(user, startOfDay, endOfDay);
+        // 보상 여부는 지울 수 있는 답변 테이블이 아니라 원장(ink_log)으로 판단한다.
+        // 답변 테이블로 판단하면, 답변을 삭제하고 다시 쓸 때 "오늘 첫 답변"으로 인정되어 보상이 또 지급된다. (운영 데이터에서 2건 확인)
+        boolean isFirstAnswerToday = !inkLogRepository.existsByUserAndReasonAndCreatedAtBetween(
+                user, InkLogType.FIRST_QUESTION_ANSWER, startOfDay, endOfDay);
 
         // 해당 사용자의 오늘의 답변 저장
         questionAnswerRepository.save(
