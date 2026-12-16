@@ -40,6 +40,7 @@ import com.example.egobook_be.global.util.InkLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -128,11 +129,13 @@ public class PlazaLetterService {
         log.info("[PlazaLetterService] enforceWordAiOrThrow End - userId: {}", userId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CreateLetterResponse createLetter(Long userId, CreateLetterRequest request) {
         log.info("[PlazaLetterService] createLetter Start - userId: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(LettersErrorCode.USER_NOT_FOUND));
+        // 첫 작성 보상 확인 전에 사용자 잉크를 잠가, 같은 사용자의 동시 요청이 확인과 지급 사이에 끼어들지 못하게 한다
+        inkLogUtil.lockInkBalance(user);
         Mission userMission = missionRepository.findByUser(user)
                 .orElseThrow(() -> new CustomException(UserErrorCode.MISSION_NOT_FOUND));
 
@@ -475,18 +478,21 @@ public class PlazaLetterService {
     }
 
     // 기존 호출부 호환: 편지지 색상을 지정하지 않으면 기본 WHITE
-    @Transactional
+    // READ_COMMITTED: 잉크 잠금 이후의 "오늘 보상 받았나?" 조회가 앞선 트랜잭션의 커밋 결과를 보도록 한다 (DiaryService.createDiary 주석 참고)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReplyResponse replyToLetter(Long userId, Long letterId, String content) {
         return replyToLetter(userId, letterId, content, PlazaLetterColor.WHITE);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReplyResponse replyToLetter(Long userId, Long letterId, String content,
                                        PlazaLetterColor backgroundColor) {
         log.info("[PlazaLetterService] replyToLetter Start - userId: {}, letterId: {}", userId, letterId);
         // 1. User, Ability 가져오기
         User user = userRepository.findById(userId).orElseThrow(() -> new CustomException(UserErrorCode.USER_NOT_FOUND));
         Ability userAbility = abilityRepository.findByUser(user).orElseThrow(() -> new CustomException(UserErrorCode.ABILITY_NOT_FOUND));
+        // 첫 답장 보상 확인 전에 사용자 잉크를 잠근다 (서로 다른 편지에 동시에 답장해도 보상은 한 번만, 답장은 모두 저장)
+        inkLogUtil.lockInkBalance(user);
 
         // 2. 답장할 텍스트 검증
         validateReplyText(content);

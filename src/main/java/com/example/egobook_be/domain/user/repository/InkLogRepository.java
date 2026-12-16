@@ -27,7 +27,7 @@ public interface InkLogRepository extends JpaRepository<InkLog, Long> {
     FROM ink_log i
     WHERE created_at >= :start
       AND created_at < :end
-      AND reason NOT IN ('WEEKLY_UNLOCK', 'LETTER_COLOR_PURCHASE')
+      AND reason NOT IN ('WEEKLY_UNLOCK', 'LETTER_COLOR_PURCHASE', 'ITEM_PURCHASE')
     GROUP BY period
     ORDER BY period
     """, nativeQuery = true)
