@@ -446,6 +446,7 @@ public class EgoRoomService {
         // 잉크 사용 시 처리
         if (type == UnlockType.INK) {
             User user = counsel.getUser();
+            inkLogUtil.lockInkBalance(user); // 최신 잔액 기준으로 차감 (동시 변경 시 덮어쓰기 방지)
             user.useInk(10);
             // 잉크 로그 작성
             inkLogRepository.save(new InkLog(user, -10, InkLogType.WEEKLY_UNLOCK));

@@ -220,6 +220,14 @@ public class User extends BaseTimeEntity {
         this.status = UserStatus.ACTIVE;
     }
 
+    /**
+     * 행 잠금(SELECT ... FOR UPDATE)으로 읽은 DB의 최신 잔액으로 엔티티 값을 맞춘다.
+     * InkLogUtil.lockInkBalance()에서만 사용한다.
+     */
+    public void syncInk(Integer lockedCurrentInk) {
+        this.ink = lockedCurrentInk == null ? 0 : lockedCurrentInk;
+    }
+
     public void addInk(int amount) {
         this.ink += amount;
     }

@@ -10,8 +10,11 @@ import com.example.egobook_be.domain.shop.mapper.ItemMapper;
 import com.example.egobook_be.domain.shop.mapper.UserItemMapper;
 import com.example.egobook_be.domain.shop.repository.ItemRepository;
 import com.example.egobook_be.domain.shop.repository.UserItemRepository;
+import com.example.egobook_be.domain.user.entity.InkLog;
+import com.example.egobook_be.domain.user.entity.InkLogType;
 import com.example.egobook_be.domain.user.entity.User;
 import com.example.egobook_be.domain.user.exception.UserErrorCode;
+import com.example.egobook_be.domain.user.repository.InkLogRepository;
 import com.example.egobook_be.domain.user.repository.UserRepository;
 import com.example.egobook_be.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +45,7 @@ public class ShopServiceUnitTest {
     @Mock private UserRepository userRepository;
     @Mock private ItemMapper itemMapper;
     @Mock private UserItemMapper userItemMapper;
+    @Mock private InkLogRepository inkLogRepository;
 
     @BeforeEach
     void setUp() {
@@ -84,6 +88,9 @@ public class ShopServiceUnitTest {
             assertThat(expectedResDto).isEqualTo(result);
             verify(mockUser, times(1)).useInk(50); // 잉크 차감 메서드가 호출되었는지 검증
             verify(userItemRepository, times(1)).save(any(UserItem.class)); // 저장 메서드 호출 검증
+            // 구매 차감이 원장에 -50으로 기록되어야 한다
+            verify(inkLogRepository, times(1)).save(argThat((InkLog log) ->
+                    log.getAmount() == -50 && log.getReason() == InkLogType.ITEM_PURCHASE));
         }
 
         @Test

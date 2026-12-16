@@ -1,20 +1,37 @@
 package com.example.egobook_be.domain.user.entity;
 
+/**
+ * 잉크 원장(ink_log) 기록 사유.
+ * oncePerDay = true 인 사유는 사용자당 하루 한 번만 지급되는 보상이다.
+ * InkLog 저장 시 reward_date가 채워지고, (user_id, reason, reward_date) 유니크 제약으로 DB가 중복 지급을 막는다.
+ */
 public enum InkLogType {
-    FIRST_EMOTION_DIARY,
-    FIRST_LETTER_WRITE,
-    FIRST_LETTER_REPLY,
-    FIRST_QUESTION_ANSWER,
-    FIRST_PSYCHOLOGY_VIEW,
-    LEVEL_UP,
-    ATTENDANCE_REWARD,
-    DAILY_MISSION_REWARD,
-    WEEKLY_MISSION_REWARD,
-    WATCH_AD,
-    WEEKLY_UNLOCK,
-    LETTER_COLOR_PURCHASE,
+    FIRST_EMOTION_DIARY(true),
+    FIRST_LETTER_WRITE(true),
+    FIRST_LETTER_REPLY(true),
+    FIRST_QUESTION_ANSWER(true),
+    FIRST_PSYCHOLOGY_VIEW(true),
+    LEVEL_UP(false),
+    ATTENDANCE_REWARD(true),
+    DAILY_MISSION_REWARD(false),
+    WEEKLY_MISSION_REWARD(false),
+    WATCH_AD(false),
+    WEEKLY_UNLOCK(false),
+    LETTER_COLOR_PURCHASE(false),
     // 능력치 보상 확인을 위한 기록
-    FIRST_CONCERN_DIARY,
-    FIRST_POSITIVE_DIARY,
-    COUPON
+    FIRST_CONCERN_DIARY(true),
+    FIRST_POSITIVE_DIARY(true),
+    COUPON(false),
+    // 상점 아이템 구매 차감 (기존에는 원장에 기록되지 않아 잔액과 원장을 대조할 수 없었음)
+    ITEM_PURCHASE(false);
+
+    private final boolean oncePerDay;
+
+    InkLogType(boolean oncePerDay) {
+        this.oncePerDay = oncePerDay;
+    }
+
+    public boolean isOncePerDay() {
+        return oncePerDay;
+    }
 }

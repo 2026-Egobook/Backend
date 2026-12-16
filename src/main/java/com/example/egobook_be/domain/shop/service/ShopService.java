@@ -9,8 +9,11 @@ import com.example.egobook_be.domain.shop.mapper.ItemMapper;
 import com.example.egobook_be.domain.shop.mapper.UserItemMapper;
 import com.example.egobook_be.domain.shop.repository.ItemRepository;
 import com.example.egobook_be.domain.shop.repository.UserItemRepository;
+import com.example.egobook_be.domain.user.entity.InkLog;
+import com.example.egobook_be.domain.user.entity.InkLogType;
 import com.example.egobook_be.domain.user.entity.User;
 import com.example.egobook_be.domain.user.exception.UserErrorCode;
+import com.example.egobook_be.domain.user.repository.InkLogRepository;
 import com.example.egobook_be.domain.user.repository.UserRepository;
 import com.example.egobook_be.global.exception.CustomException;
 import com.example.egobook_be.global.exception.GlobalErrorCode;
@@ -38,6 +41,7 @@ public class ShopService {
     private final ItemRepository itemRepository;
     private final UserItemRepository userItemRepository;
     private final UserRepository userRepository;
+    private final InkLogRepository inkLogRepository;
     private final ItemMapper itemMapper;
     private final UserItemMapper userItemMapper;
     private final ProfileCompositeService profileCompositeService;
@@ -141,6 +145,12 @@ public class ShopService {
         UserItem userItem = UserItem.create(user, item);
         userItem = userItemRepository.save(userItem);
         user.useInk(item.getPrice());
+        // 상점 구매 차감도 원장에 남긴다. 기존에는 기록되지 않아 원장 합계로 잔액을 설명할 수 없었다.
+        inkLogRepository.save(InkLog.builder()
+                .user(user)
+                .amount(-item.getPrice())
+                .reason(InkLogType.ITEM_PURCHASE)
+                .build());
 
         log.info("[ShopService] purchaseItem End - userId: {}", userId);
         // 4. 아이템 구매 후, 해당 아이템에 대한 정보를 반환한다.
