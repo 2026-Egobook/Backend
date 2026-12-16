@@ -1,6 +1,6 @@
 package com.example.egobook_be.global.util;
 
-import com.example.egobook_be.domain.user.entity.InkLog;
+import com.example.egobook_be.global.config.QueryDslConfig;
 import com.example.egobook_be.domain.user.entity.InkLogType;
 import com.example.egobook_be.domain.user.entity.User;
 import com.example.egobook_be.domain.user.enums.UserStatus;
@@ -56,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("local")
-@Import(InkLogUtil.class)
+@Import({InkLogUtil.class, QueryDslConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED) // 스레드마다 자기 트랜잭션을 커밋해야 하므로 테스트 전체 트랜잭션은 끈다
 @EnabledIfEnvironmentVariable(named = "EGOBOOK_EXPERIMENT", matches = "true")
 class InkConcurrencyExperimentTest {
