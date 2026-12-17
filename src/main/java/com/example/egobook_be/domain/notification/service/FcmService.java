@@ -6,6 +6,7 @@ import com.example.egobook_be.domain.user.repository.UserRepository;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class FcmService {
 
     private final UserRepository userRepository;
+    private final MeterRegistry meterRegistry;
 
     /** 푸시 알림 전송 */
     public void sendPushNotification(User user, Notification notification) {
@@ -41,9 +43,16 @@ public class FcmService {
 
             String response = FirebaseMessaging.getInstance().send(message);
             log.info("Successfully sent FCM message to user {}: {}", user.getId(), response);
+            recordSendResult("success", "NONE");
 
         } catch (FirebaseMessagingException e) {
             log.error("Failed to send FCM message to user {}", user.getId(), e);
+            recordSendResult("failure", String.valueOf(e.getMessagingErrorCode()));
         }
+    }
+
+    /** 발송 결과를 메트릭으로 남긴다. */
+    private void recordSendResult(String result, String code) {
+        meterRegistry.counter("egobook.fcm.send", "result", result, "code", code).increment();
     }
 }

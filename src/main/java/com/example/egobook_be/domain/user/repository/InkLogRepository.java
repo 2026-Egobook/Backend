@@ -27,7 +27,7 @@ public interface InkLogRepository extends JpaRepository<InkLog, Long> {
     FROM ink_log i
     WHERE created_at >= :start
       AND created_at < :end
-      AND reason NOT IN ('WEEKLY_UNLOCK', 'LETTER_COLOR_PURCHASE', 'ITEM_PURCHASE')
+      AND reason NOT IN ('WEEKLY_UNLOCK', 'LETTER_COLOR_PURCHASE', 'ITEM_PURCHASE', 'LEDGER_ADJUSTMENT')
     GROUP BY period
     ORDER BY period
     """, nativeQuery = true)
@@ -59,4 +59,17 @@ public interface InkLogRepository extends JpaRepository<InkLog, Long> {
         String getPeriod();
         Long getAmount();
     }
+
+    /**
+     * 잉크 잔액과 원장(ink_log) 합계가 다른 사용자 수.
+     * 한 문장으로 조회해 같은 시점의 잔액과 원장을 비교한다. 정상이라면 항상 0이다.
+     */
+    @Query(value = """
+            SELECT COUNT(*)
+            FROM `user` u
+            LEFT JOIN (SELECT user_id, SUM(amount) AS total FROM ink_log GROUP BY user_id) l
+                   ON l.user_id = u.id
+            WHERE COALESCE(u.ink, 0) <> COALESCE(l.total, 0)
+            """, nativeQuery = true)
+    long countLedgerMismatchUsers();
 }

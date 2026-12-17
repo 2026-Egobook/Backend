@@ -1,0 +1,21 @@
+// Grafana Alloy 설정
+// 앱의 Prometheus 지표를 도커 내부망(egobook-api:8080)에서 30초마다 수집해 Grafana Cloud로 보낸다.
+// 외부 인터넷에서는 /manage/prometheus 경로가 nginx에서 막혀 있으므로, 수집은 내부망으로만 이뤄진다.
+
+prometheus.scrape "egobook_api" {
+  targets         = [{"__address__" = "egobook-api:8080"}]
+  metrics_path    = "/manage/prometheus"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROM_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROM_USER")
+      password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+    }
+  }
+}

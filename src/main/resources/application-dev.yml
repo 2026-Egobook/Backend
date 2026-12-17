@@ -57,6 +57,9 @@ management:
   metrics:
     tags:
       application: egobook-dev-api # 그라파나 패널에서 애플리케이션을 구분하기 위한 태그
+    distribution:
+      percentiles:
+        http.server.requests: 0.5, 0.95, 0.99
 
 app:
   oauth:

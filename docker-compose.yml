@@ -50,6 +50,30 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Grafana Alloy (메트릭 수집기)
+  # 앱의 /manage/prometheus 지표를 도커 내부망에서 수집해 Grafana Cloud로 전송한다. 외부 포트는 열지 않는다.
+  alloy:
+    image: grafana/alloy:latest
+    container_name: egobook-alloy
+    restart: always
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    environment:
+      - GRAFANA_CLOUD_PROM_URL=${GRAFANA_CLOUD_PROM_URL}
+      - GRAFANA_CLOUD_PROM_USER=${GRAFANA_CLOUD_PROM_USER}
+      - GRAFANA_CLOUD_API_TOKEN=${GRAFANA_CLOUD_API_TOKEN}
+    mem_limit: 200m   # 수집기가 앱 메모리를 잠식하지 않도록 상한 설정
+    depends_on:
+      - egobook-api
+    networks:
+      - egobook-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 networks:
   egobook-network:
     driver: bridge

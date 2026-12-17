@@ -23,7 +23,9 @@ public enum InkLogType {
     FIRST_POSITIVE_DIARY(true),
     COUPON(false),
     // 상점 아이템 구매 차감 (기존에는 원장에 기록되지 않아 잔액과 원장을 대조할 수 없었음)
-    ITEM_PURCHASE(false);
+    ITEM_PURCHASE(false),
+    // 원장 조정 전표: 원장 도입 이전의 차이(테스트용 수동 지급, 기록되지 않던 과거 구매 등)를 사유와 함께 원장에 반영
+    LEDGER_ADJUSTMENT(false);
 
     private final boolean oncePerDay;
 
