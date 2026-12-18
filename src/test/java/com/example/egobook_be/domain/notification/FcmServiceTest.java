@@ -8,6 +8,7 @@ import com.example.egobook_be.domain.user.repository.UserRepository;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
+import com.google.firebase.messaging.MessagingErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
@@ -102,5 +104,18 @@ class FcmServiceTest {
             // Then
             verify(messagingMock, times(1)).send(any(Message.class));
         }
+    }
+
+    @Test
+    @DisplayName("기동 시 발송 결과 카운터를 0으로 미리 등록")
+    void registerSendCounters() {
+        ReflectionTestUtils.invokeMethod(fcmService, "registerSendCounters");
+
+        assertThat(meterRegistry.get("egobook.fcm.send")
+                .tags("result", "success", "code", "NONE").counter().count()).isZero();
+        assertThat(meterRegistry.get("egobook.fcm.send")
+                .tags("result", "failure", "code", MessagingErrorCode.UNREGISTERED.name()).counter().count()).isZero();
+        assertThat(meterRegistry.find("egobook.fcm.send").counters())
+                .hasSize(MessagingErrorCode.values().length + 1);
     }
 }

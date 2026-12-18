@@ -59,6 +59,7 @@ services:
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data   # 전송 실패 시 쌓인 WAL을 재배포 후에도 보존
     environment:
       - GRAFANA_CLOUD_PROM_URL=${GRAFANA_CLOUD_PROM_URL}
       - GRAFANA_CLOUD_PROM_USER=${GRAFANA_CLOUD_PROM_USER}
@@ -77,3 +78,6 @@ services:
 networks:
   egobook-network:
     driver: bridge
+
+volumes:
+  alloy-data:
