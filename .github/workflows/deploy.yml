@@ -175,6 +175,17 @@ jobs:
           scp -i private_key.pem -o StrictHostKeyChecking=no \
             ./egobookServer.jar Dockerfile docker-compose.yml \
             "$EC2_USERNAME@$EC2_HOST:/home/$EC2_USERNAME/"
+          # docker compose가 읽을 환경 변수를 .env 파일로 
+          umask 077
+          {
+            printf "REDIS_PASSWORD='%s'\n" "$REDIS_PASSWORD"
+            printf "GRAFANA_CLOUD_PROM_URL='%s'\n" "$GRAFANA_CLOUD_PROM_URL"
+            printf "GRAFANA_CLOUD_PROM_USER='%s'\n" "$GRAFANA_CLOUD_PROM_USER"
+            printf "GRAFANA_CLOUD_API_TOKEN='%s'\n" "$GRAFANA_CLOUD_API_TOKEN"
+          } > compose.env
+          scp -i private_key.pem -o StrictHostKeyChecking=no \
+            ./compose.env \
+            "$EC2_USERNAME@$EC2_HOST:/home/$EC2_USERNAME/.env"
           scp -i private_key.pem -o StrictHostKeyChecking=no -r \
             ./alloy \
             "$EC2_USERNAME@$EC2_HOST:/home/$EC2_USERNAME/"
@@ -206,11 +217,8 @@ jobs:
             mv /tmp/egobook.pem.tmp /home/$EC2_USERNAME/nginx/certs/egobook.pem
             mv /tmp/egobook.key.tmp /home/$EC2_USERNAME/nginx/certs/egobook.key
             chmod 600 /home/$EC2_USERNAME/nginx/certs/egobook.key
-            REDIS_PASSWORD=$REDIS_PASSWORD \
-            GRAFANA_CLOUD_PROM_URL='$GRAFANA_CLOUD_PROM_URL' \
-            GRAFANA_CLOUD_PROM_USER='$GRAFANA_CLOUD_PROM_USER' \
-            GRAFANA_CLOUD_API_TOKEN='$GRAFANA_CLOUD_API_TOKEN' \
-            sudo -E docker compose up -d --build --force-recreate
+            chmod 600 /home/$EC2_USERNAME/.env
+            sudo docker compose up -d --build --force-recreate
             sudo docker image prune -f || true
           "
-          rm -f private_key.pem ./egobookServer.jar
+          rm -f private_key.pem ./egobookServer.jar ./compose.env
