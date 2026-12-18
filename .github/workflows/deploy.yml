@@ -149,6 +149,9 @@ jobs:
           EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
           EC2_HOST: ${{ secrets.EC2_HOST }}
           REDIS_PASSWORD: ${{secrets.DEV_REDIS_PW}}
+          GRAFANA_CLOUD_PROM_URL: ${{ secrets.GRAFANA_CLOUD_PROM_URL }}
+          GRAFANA_CLOUD_PROM_USER: ${{ secrets.GRAFANA_CLOUD_PROM_USER }}
+          GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           WORD_AI_BASE_URL: ${{ secrets.WORD_AI_BASE_URL }}
@@ -171,6 +174,9 @@ jobs:
             "mkdir -p /home/$EC2_USERNAME/nginx/conf.d"
           scp -i private_key.pem -o StrictHostKeyChecking=no \
             ./egobookServer.jar Dockerfile docker-compose.yml \
+            "$EC2_USERNAME@$EC2_HOST:/home/$EC2_USERNAME/"
+          scp -i private_key.pem -o StrictHostKeyChecking=no -r \
+            ./alloy \
             "$EC2_USERNAME@$EC2_HOST:/home/$EC2_USERNAME/"
           scp -i private_key.pem -o StrictHostKeyChecking=no -r \
             ./nginx/conf.d \
@@ -200,7 +206,11 @@ jobs:
             mv /tmp/egobook.pem.tmp /home/$EC2_USERNAME/nginx/certs/egobook.pem
             mv /tmp/egobook.key.tmp /home/$EC2_USERNAME/nginx/certs/egobook.key
             chmod 600 /home/$EC2_USERNAME/nginx/certs/egobook.key
-            REDIS_PASSWORD=$REDIS_PASSWORD sudo -E docker compose up -d --build --force-recreate
+            REDIS_PASSWORD=$REDIS_PASSWORD \
+            GRAFANA_CLOUD_PROM_URL='$GRAFANA_CLOUD_PROM_URL' \
+            GRAFANA_CLOUD_PROM_USER='$GRAFANA_CLOUD_PROM_USER' \
+            GRAFANA_CLOUD_API_TOKEN='$GRAFANA_CLOUD_API_TOKEN' \
+            sudo -E docker compose up -d --build --force-recreate
             sudo docker image prune -f || true
           "
           rm -f private_key.pem ./egobookServer.jar
